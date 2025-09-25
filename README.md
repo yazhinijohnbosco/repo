@@ -49,6 +49,47 @@ Block diagram:
 +---------------------+
 |     GPIO Alerts      | --> Fan / LED
 +---------------------+
+
+Progam:
+#include "i2c.h"
+#include "uart.h"
+#include "gpio.h"
+#include "delay.h"
+
+#define TMP102_ADDR 0x48        // I²C address of TMP102 sensor
+#define TEMP_REG    0x00        // Temperature register
+#define TEMP_LIMIT  45.0        // Safe temperature limit in Celsius
+
+// Function to read temperature from TMP102 sensor
+float read_temperature() {
+    uint8_t data[2];
+    i2c_read(TMP102_ADDR, TEMP_REG, data, 2);  // Read 2 bytes from sensor
+
+    int16_t raw = (data[0] << 4) | (data[1] >> 4);  // Combine bytes
+    if (raw & 0x800) raw |= 0xF000;                // Sign extension for negative values
+
+    return raw * 0.0625;  // Convert to Celsius
+}
+
+int main() {
+    uart_init();   // Initialize UART for logging
+    i2c_init();    // Initialize I²C for sensor communication
+    gpio_init();   // Initialize GPIO for alert control
+
+    while (1) {
+        float temp = read_temperature();  // Get current temperature
+        uart_printf("Battery Temp: %.2f °C\n", temp);  // Log temperature
+
+        if (temp > TEMP_LIMIT) {
+            uart_printf("Warning: Overheat detected!\n");
+            gpio_set(0);  // Turn on cooling fan or warning LED
+        } else {
+            gpio_clear(0);  // Turn off alert
+        }
+
+        delay_ms(1000);  // Wait 1 second before next reading
+    }
+}
  
  Advantages :
 
